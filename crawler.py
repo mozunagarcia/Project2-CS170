@@ -80,9 +80,37 @@ def q_learning(env, logger):
 
 ### Please finish the code below ##############################################
 ###############################################################################
+    Q = [[0.0] * NUM_ACTIONS for _ in range(NUM_STATES)]
+    pi = [0] * NUM_STATES
+    v = [0.0] * NUM_STATES
 
+    s = env.reset()
+
+    for step in range(1, max_iterations + 1):
+        eps = max(0.01, 1.0 - 0.99 * step / max_iterations)
+
+        if random.random() < eps:
+            a = random.randint(0, NUM_ACTIONS - 1)
+        else:
+            a = Q[s].index(max(Q[s]))
+
+        s_, r, terminal, _ = env.step(a)
+
+        # terminal is always False for crawler, always include future value
+        target = r + gamma * max(Q[s_])
+        Q[s][a] = (1 - alpha) * Q[s][a] + alpha * target
+        s = s_
+
+        if step % 100 == 0:
+            for s_log in range(NUM_STATES):
+                pi[s_log] = Q[s_log].index(max(Q[s_log]))
+                v[s_log] = max(Q[s_log])
+            logger.log(step, v, pi)
+
+    for s_log in range(NUM_STATES):
+        pi[s_log] = Q[s_log].index(max(Q[s_log]))
 ###############################################################################
-    return None
+    return pi
 
 
 if __name__ == "__main__":

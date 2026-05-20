@@ -95,7 +95,27 @@ def value_iteration(env, gamma, max_iterations, logger):
    
 ### Please finish the code below ##############################################
 ###############################################################################
+    for i in range(1, max_iterations + 1):
+        v_old = v[:]
 
+        for s in range(NUM_STATES):
+            action_values = []
+            for a in range(NUM_ACTIONS):
+                q = 0
+                for (p, s_, r, terminal) in TRANSITION_MODEL[s][a]:
+                    if terminal:
+                        q += p * r
+                    else:
+                        q += p * (r + gamma * v_old[s_])
+                action_values.append(q)
+
+            v[s] = max(action_values)
+            pi[s] = action_values.index(max(action_values))
+
+        logger.log(i, v, pi)
+
+        if max(abs(v[s] - v_old[s]) for s in range(NUM_STATES)) < 1e-4:
+            break
 ###############################################################################
     return pi
 
@@ -147,7 +167,45 @@ def policy_iteration(env, gamma, max_iterations, logger):
 
 ### Please finish the code below ##############################################
 ###############################################################################
+    for outer in range(max_iterations):
 
+        # Policy Evaluation (inner loop until convergence)
+        for k in range(max_iterations):
+            v_old = v[:]
+            for s in range(NUM_STATES):
+                q = 0
+                for (p, s_, r, terminal) in TRANSITION_MODEL[s][pi[s]]:
+                    if terminal:
+                        q += p * r
+                    else:
+                        q += p * (r + gamma * v_old[s_])
+                v[s] = q
+            logger.log(outer, v)
+
+            if max(abs(v[s] - v_old[s]) for s in range(NUM_STATES)) < 1e-4:
+                break
+
+        # Policy Improvement (runs after evaluation converges)
+        policy_stable = True
+        for s in range(NUM_STATES):
+            old_action = pi[s]
+            action_values = []
+            for a in range(NUM_ACTIONS):
+                q = 0
+                for (p, s_, r, terminal) in TRANSITION_MODEL[s][a]:
+                    if terminal:
+                        q += p * r
+                    else:
+                        q += p * (r + gamma * v[s_])
+                action_values.append(q)
+            pi[s] = action_values.index(max(action_values))
+            if old_action != pi[s]:
+                policy_stable = False
+
+        logger.log(outer, v, pi)
+
+        if policy_stable:
+            break
 ###############################################################################
     return pi
 
@@ -196,12 +254,43 @@ def q_learning(env, gamma, max_iterations, logger):
     alpha = 0.1
     #########################
 
-    
+
 
 ### Please finish the code below ##############################################
 ###############################################################################
+    Q = [[0.0] * NUM_ACTIONS for _ in range(NUM_STATES)]
+    s = env.reset()
 
+    for step in range(1, max_iterations + 1):
+        # Linear epsilon decay from 1 to 0.01 over all steps
+        eps = max(0.01, 1.0 - 0.99 * step / max_iterations)
+
+        if random.random() < eps:
+            a = random.randint(0, NUM_ACTIONS - 1)
+        else:
+            a = Q[s].index(max(Q[s]))
+
+        s_, r, terminal, _ = env.step(a)
+
+        if terminal:
+            target = r
+        else:
+            target = r + gamma * max(Q[s_])
+
+        Q[s][a] = (1 - alpha) * Q[s][a] + alpha * target
+        s = s_
+
+        if terminal:
+            s = env.reset()
+
+        if step % 100 == 0:
+            for s_log in range(NUM_STATES):
+                pi[s_log] = Q[s_log].index(max(Q[s_log]))
+                v[s_log] = max(Q[s_log])
+            logger.log(step, v, pi)
 ###############################################################################
+    for s in range(NUM_STATES):
+        print(f"State {s}: Q-values = {Q[s]}, action = {pi[s]}")
     return pi
 
 
